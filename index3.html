@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klers | Composer / Arranger</title>
+<style>
+  /* ===== 樣式：控制長相（一般不用改） ===== */
+  :root { --bg:#000; --fg:#fff; --sub:#9a9a9a; --line:#333; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    margin:0; background:var(--bg); color:var(--fg);
+    font-family:"PingFang TC","Microsoft JhengHei","Hiragino Sans","Noto Sans JP","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Arial Hebrew","Noto Sans Hebrew",sans-serif;
+    line-height:1.8; font-size:16px;
+  }
+  /* 頂部列：選單貼最左上角，地球圖示貼最右上角，跟著畫面寬度走 */
+  header {
+    position:fixed; top:0; left:0; right:0; z-index:10; background:var(--bg);
+    display:flex; justify-content:space-between; align-items:center;
+    padding:clamp(16px,3vw,32px) clamp(16px,4vw,48px);
+  }
+  /* 下拉選單：左邊是三條線（頁面選單），右邊是線條地球（語言） */
+  .dropdown { position:relative; }
+  .dd-toggle {
+    display:flex; align-items:center; justify-content:center;
+    width:36px; height:36px; padding:0; background:none; border:0;
+    color:var(--sub); cursor:pointer;
+  }
+  .dd-toggle:hover, .dd-toggle[aria-expanded="true"] { color:var(--fg); }
+  .dd-toggle svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; }
+  .dd-menu {
+    display:none; position:absolute; right:0; top:100%; margin:6px 0 0; padding:6px 0;
+    list-style:none; min-width:140px; background:var(--bg); border:1px solid var(--line);
+  }
+  .nav .dd-menu { left:0; right:auto; }
+  [dir="rtl"] .nav .dd-menu { right:0; left:auto; }
+  [dir="rtl"] .lang .dd-menu { left:0; right:auto; }
+  .dd-menu.open { display:block; }
+  .dd-menu a, .dd-menu button {
+    display:block; width:100%; text-align:start; padding:8px 16px;
+    background:none; border:0; color:var(--sub); font:inherit; font-size:14px;
+    cursor:pointer; text-decoration:none;
+  }
+  .dd-menu a:hover, .dd-menu button:hover { color:var(--fg); }
+  .dd-menu button[aria-pressed="true"] { color:var(--fg); }
+
+  main { max-width:880px; margin:0 auto; padding:0 clamp(16px,4vw,48px); }
+  section { padding:72px 0; border-top:1px solid var(--line); }
+  section[id] { scroll-margin-top:56px; }
+
+  /* 首頁：名字在整個畫面正中央 */
+  .hero {
+    border-top:none; min-height:100vh; min-height:100svh;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:96px 0 72px;
+  }
+  .hero h1 {
+    font-family:"Songti TC","Hiragino Mincho ProN","Noto Serif JP","AppleMyungjo",Georgia,serif;
+    font-weight:400; font-size:clamp(44px,11vw,104px);
+    line-height:1.05; letter-spacing:.04em; margin:0 0 28px;
+  }
+  .hero p { color:var(--sub); margin:0 auto; max-width:34em; }
+
+  h2 { font-size:22px; font-weight:400; color:var(--sub); margin:0 0 36px; letter-spacing:.08em; }
+
+  /* 每個作品：曲名 + 角色 + 說明 + 播放器 */
+  .track { padding:24px 0; border-bottom:1px solid var(--line); }
+  .track:first-of-type { border-top:1px solid var(--line); }
+  .track:last-of-type { border-bottom:0; }
+  .track-head { display:flex; justify-content:space-between; gap:16px; align-items:baseline; margin-bottom:12px; }
+  .t { font-size:18px; }
+  .m { color:var(--sub); font-size:14px; }
+  .g { color:var(--sub); font-size:14px; }  /* 歌名後面括號內的曲風：與右邊的標註同色、同大小 */
+  .track-head .m { margin-inline-start:auto; }
+  .d { color:var(--sub); margin:0 0 14px; font-size:14px; }
+  /* SoundCloud 官方不提供黑色背景，這裡用反相把白底變黑底（播放鈕的顏色已在網址裡預先設成黑色，反相後變白） */
+  .track iframe { display:block; width:100%; height:166px; border:0; filter:invert(1) hue-rotate(180deg); }
+  /* YouTube 影片：16:9，不套用反相（YouTube 本身就是深色） */
+  .track iframe.yt { height:auto; aspect-ratio:16/9; max-width:640px; filter:none; }
+
+  .about p { margin:0 0 20px; }
+  .clause { display:inline-block; max-width:100%; }
+
+  /* 經歷、證照與技能 */
+  .bullets { margin:0; padding-inline-start:1.2em; }
+  .bullets li { margin:0 0 8px; max-width:40em; }
+  .summary { margin-bottom:40px; }
+  .entry { position:relative; padding:28px 0; }
+  .entry + .entry::before { content:""; position:absolute; top:0; inset-inline-start:0; width:56px; border-top:1px solid var(--line); }
+  .entry-head { display:flex; justify-content:space-between; gap:4px 16px; align-items:baseline; flex-wrap:wrap; margin-bottom:2px; }
+  .role { color:var(--sub); margin:0 0 12px; font-size:14px; }
+  .kv { display:grid; grid-template-columns:9em 1fr; gap:4px 16px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .kv:first-of-type { border-top:1px solid var(--line); }
+  .kv:last-of-type { border-bottom:0; }
+  .kv .k { color:var(--sub); font-size:14px; }
+  .kv .v span { display:block; }
+  @media (max-width:560px) { .kv { grid-template-columns:1fr; } }
+
+  .contact a.mail { color:var(--fg); font-size:20px; text-underline-offset:6px; word-break:break-all; }
+  .contact ul { list-style:none; padding:0; margin:24px 0 0; display:flex; gap:24px; flex-wrap:wrap; }
+  .contact ul a { font-size:15px; color:var(--sub); }
+  .contact ul a:hover { color:var(--fg); }
+
+  footer { max-width:880px; margin:0 auto; padding:40px 24px; color:var(--sub); font-size:13px; }
+  a:focus-visible, button:focus-visible { outline:2px solid var(--fg); outline-offset:4px; }
+</style>
+</head>
+<body>
+
+<!--
+  ===== 內容說明（請先讀） =====
+  1. 每段文字都有 data-zh / data-ja / data-en / data-ko 四個欄位，分別是四種語言。
+     標籤中間的文字 = 中文（預設）。
+  2. 還沒翻譯的語言，欄位留空或直接不寫，網站會自動顯示中文，不會出現空白。
+  3. 之後要補日文，就在對應的 data-ja="" 裡填入日文即可。
+  4. 「作品」區不分類，所有歌曲排在一起；曲風請寫在 SoundCloud 的歌名後面，例如 New Regret (Rock / Metal)。
+  5. 新增一首：複製整個 <div class="track"> ... </div>，貼在同一區裡，數量不限。
+-->
+
+<header>
+  <div class="dropdown nav">
+    <button class="dd-toggle" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <ul class="dd-menu">
+      <li><a href="#about" data-zh="關於我" data-ja="私について" data-en="About" data-ko="소개" data-he="אודות">關於我</a></li>
+      <li><a href="#career" data-zh="經歷" data-ja="経歴" data-en="Experience" data-ko="경력" data-he="ניסיון">經歷</a></li>
+      <li><a href="#works" data-zh="作品" data-ja="作品" data-en="Works" data-ko="작품" data-he="עבודות">作品</a></li>
+      <li><a href="#contact" data-zh="聯絡" data-ja="連絡先" data-en="Contact" data-ko="연락처" data-he="יצירת קשר">聯絡</a></li>
+    </ul>
+  </div>
+  <div class="dropdown lang">
+    <button class="dd-toggle" type="button" aria-label="Language" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5"/>
+        <ellipse cx="12" cy="12" rx="4" ry="9.5"/>
+        <path d="M2.5 12h19M4 7h16M4 17h16"/>
+      </svg>
+    </button>
+    <ul class="dd-menu">
+      <li><button type="button" data-lang="zh" aria-pressed="true">中文</button></li>
+      <li><button type="button" data-lang="ja" aria-pressed="false">日本語</button></li>
+      <li><button type="button" data-lang="en" aria-pressed="false">English</button></li>
+      <li><button type="button" data-lang="ko" aria-pressed="false">한국어</button></li>
+      <li><button type="button" data-lang="he" aria-pressed="false">עברית</button></li>
+    </ul>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Klers</h1>
+    <p data-zh="作曲、編曲、錄音、混音" data-ja="作曲・編曲・レコーディング・ミキシング" data-en="Composition, arrangement, recording and mixing" data-ko="작곡, 편곡, 레코딩, 믹싱" data-he="הלחנה, עיבוד, הקלטה ומיקס">作曲、編曲、錄音、混音</p>
+  </section>
+
+  <section id="about" class="about">
+    <h2 data-zh="關於我" data-ja="私について" data-en="About" data-ko="소개" data-he="אודות">關於我</h2>
+    <p class="clauses" data-zh="2024 年進入東京 Music Institute，從那時才開始接觸 DAW 和音樂製作。起步比別人晚，所以我把握每一個能學習的機會，也因此很幸運地得到許多同學和學校的信任，陸續參與現場 PA、錄音、混音、人聲演唱和吉他演奏等工作。我也和夥伴組了樂團，有機會擔任校內年度活動的開場，以及畢業音樂季的壓軸演出。這些經驗讓我從舞台到錄音室都實際走過一遍，也讓我更了解一首作品從製作到被聽見的完整過程。" data-ja="2024年に東京 Music Institute に入学し、そこで初めてDAWと音楽制作に触れました。ほかの人より始めるのが遅かったので、学べる機会はすべて逃さないようにしてきました。その結果、幸運にも多くの同級生や学校から信頼をいただき、ライブPA、レコーディング、ミキシング、ボーカル、ギター演奏など、さまざまな仕事に携わってきました。仲間とバンドも組み、学内の年間イベントのオープニングや、卒業ミュージックシーズンのトリを務める機会にも恵まれました。こうした経験を通して、ステージからレコーディングスタジオまでを実際に歩み、一つの作品が制作されてから人に聴かれるまでの全体像をより深く理解できたと感じています。" data-en="I entered Tokyo Music Institute in 2024, and that is when I first started working with a DAW and making music. I started later than most people, so I have made the most of every opportunity to learn. I have been fortunate to earn the trust of many classmates and the school, and I have worked on live PA, recording, mixing, vocals and guitar. I also formed a band with my bandmates, and we opened the school's annual event and played the closing set at the graduation music season. These experiences took me from the stage to the recording studio, and gave me a clearer understanding of the whole process of how a piece of music is made and then heard." data-ko="2024년 도쿄 Music Institute에 입학하여, 그때 처음으로 DAW와 음악 제작을 접했습니다. 남들보다 시작이 늦었기 때문에 배울 수 있는 모든 기회를 놓치지 않으려 했고, 덕분에 많은 동기들과 학교의 신뢰를 얻어 라이브 PA, 녹음, 믹싱, 보컬, 기타 연주 등 다양한 작업에 참여할 수 있었습니다. 또한 동료들과 밴드를 결성하여 교내 연례 행사의 오프닝과 졸업 음악 시즌의 마지막 무대를 맡을 기회도 얻었습니다. 이러한 경험을 통해 무대에서 녹음실까지 직접 거치며, 한 곡이 만들어져 사람들에게 들리기까지의 전체 과정을 더 깊이 이해하게 되었습니다." data-he="בשנת 2024 התחלתי ללמוד ב-Tokyo Music Institute, ושם נחשפתי לראשונה ל-DAW ולהפקת מוזיקה. התחלתי מאוחר יותר מאחרים, ולכן ניצלתי כל הזדמנות ללמוד, ובזכות זה זכיתי באמונם של חברים רבים לכיתה ושל בית הספר, והשתתפתי בעבודות כמו הגברה בהופעות חיות (PA), הקלטות, מיקס, שירה וניגון בגיטרה. כמו כן הקמתי להקה עם חברים, וזכינו לפתוח את האירוע השנתי של בית הספר ולסגור בהופעה את עונת המוזיקה של סיום הלימודים. הניסיון הזה הוביל אותי לעבור בעצמי את כל הדרך מהבמה ועד אולפן ההקלטות, והעמיק את ההבנה שלי בתהליך השלם שבו יצירה נוצרת ומגיעה אל המאזינים.">2024 年進入東京 Music Institute，從那時才開始接觸 DAW 和音樂製作。起步比別人晚，所以我把握每一個能學習的機會，也因此很幸運地得到許多同學和學校的信任，陸續參與現場 PA、錄音、混音、人聲演唱和吉他演奏等工作。我也和夥伴組了樂團，有機會擔任校內年度活動的開場，以及畢業音樂季的壓軸演出。這些經驗讓我從舞台到錄音室都實際走過一遍，也讓我更了解一首作品從製作到被聽見的完整過程。</p>
+  </section>
+
+  <!-- ================= 經歷 ================= -->
+  <section id="career">
+    <h2 data-zh="經歷" data-ja="経歴" data-en="Experience" data-ko="경력" data-he="ניסיון">經歷</h2>
+
+    <ul class="bullets summary">
+        <li data-zh="來自台灣，目前以日本為據點，持續進行音樂製作與現場演出。" data-ja="台湾出身。現在は日本を拠点に、音楽制作とライブ活動を続けている。" data-en="Originally from Taiwan. Now based in Japan, continuing music production and live performance." data-ko="대만 출신. 현재는 일본을 거점으로 음악 제작과 라이브 활동을 이어가고 있다." data-he="במקור מטייוואן. כיום בסיס הפעילות ביפן: הפקת מוזיקה והופעות חיות.">來自台灣，目前以日本為據點，持續進行音樂製作與現場演出。</li>
+        <li data-zh="運用吉他演奏與錄音工程的經驗，以人聲為核心設計樂曲的世界觀。" data-ja="ギター演奏やエンジニアリングの経験を生かしながら、ボーカルを中心とした楽曲の世界観を設計している。" data-en="Drawing on my experience in guitar performance and engineering, I design the world of songs centered on vocals." data-ko="기타 연주와 엔지니어링 경험을 살려, 보컬을 중심으로 한 곡의 세계관을 설계하고 있다." data-he="בהסתמך על ניסיון בנגינת גיטרה ובהנדסת סאונד, עיצוב עולמם של שירים סביב השירה.">運用吉他演奏與錄音工程的經驗，以人聲為核心設計樂曲的世界觀。</li>
+        <li data-zh="也使用 DAW 製作現場演出用的同步音源與節拍器音軌（Click Track），重視在現場的重現性。" data-ja="DAW を用いたライブ用同期音源／クリックトラック制作も行い、現場での再現性を重視している。" data-en="I also create synchronized backing tracks and click tracks for live performance using a DAW, with an emphasis on reproducibility on site." data-ko="DAW를 사용한 라이브용 동기 음원과 클릭 트랙 제작도 하며, 현장에서의 재현성을 중시하고 있다." data-he="הפקת רצועות ליווי מסונכרנות ורצועות קליק (Click Track) להופעות חיות באמצעות DAW, תוך דגש על יכולת שחזור מדויקת על הבמה.">也使用 DAW 製作現場演出用的同步音源與節拍器音軌（Click Track），重視在現場的重現性。</li>
+    </ul>
+
+    <div class="entry">
+      <div class="entry-head">
+        <span class="t" data-zh="MI Tokyo" data-ja="MI Tokyo" data-en="MI Tokyo" data-ko="MI Tokyo" data-he="MI Tokyo">MI Tokyo</span>
+        <span class="m" data-zh="2024 年 3 月～現在" data-ja="2024年3月〜現在" data-en="Mar 2024 – Present" data-ko="2024년 3월 ~ 현재" data-he="מרץ 2024 – היום">2024 年 3 月～現在</span>
+      </div>
+      <p class="role" data-zh="樂器與製作經驗" data-ja="楽器・制作経験" data-en="Instruments and Production Experience" data-ko="악기·제작 경험" data-he="ניסיון בכלי נגינה ובהפקה">樂器與製作經驗</p>
+      <ul class="bullets">
+        <li data-zh="Guitar：從高中開始自學。目前仍一點一點累積演奏經驗。" data-ja="Guitar：高校より独学で習得。現在も演奏経験を少しずつ重ねている。" data-en="Guitar: Self-taught since high school. Still building performance experience little by little." data-ko="Guitar: 고등학교 때부터 독학으로 습득. 지금도 연주 경험을 조금씩 쌓고 있다." data-he="Guitar: למידה עצמית מאז התיכון, וצבירת ניסיון בנגינה צעד אחר צעד גם היום.">Guitar：從高中開始自學。目前仍一點一點累積演奏經驗。</li>
+        <li data-zh="Piano：幼年時期開始接觸，目前仍持續練習。" data-ja="Piano：幼少期に触れ、現在も練習を継続。" data-en="Piano: Started in early childhood and still practicing." data-ko="Piano: 어린 시절에 접했으며, 지금도 연습을 계속하고 있다." data-he="Piano: היכרות מגיל צעיר, ותרגול מתמשך עד היום.">Piano：幼年時期開始接觸，目前仍持續練習。</li>
+        <li data-zh="DAW：從高中開始製作音樂，進入 MI 後系統性地學習了知識與操作。" data-ja="DAW：高校より制作を始め、MI 入学後に知識と運用を体系的に習得。" data-en="DAW: Began producing in high school, then learned the knowledge and workflow systematically after entering MI." data-ko="DAW: 고등학교 때부터 제작을 시작했으며, MI 입학 후 지식과 운용을 체계적으로 습득." data-he="DAW: תחילת הפקה בתיכון, ולאחר ההצטרפות ל-MI – לימוד שיטתי של הידע ושל העבודה בפועל.">DAW：從高中開始製作音樂，進入 MI 後系統性地學習了知識與操作。</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="entry-head">
+        <span class="t" data-zh="樂團「Sleeps Deep」" data-ja="バンド「Sleeps Deep」" data-en="Band “Sleeps Deep”" data-ko="밴드 “Sleeps Deep”" data-he="להקת “Sleeps Deep”">樂團「Sleeps Deep」</span>
+        <span class="m" data-zh="2024/07～現在" data-ja="2024/07〜Present" data-en="2024/07 – Present" data-ko="2024/07 ~ 현재" data-he="2024/07 – היום">2024/07～現在</span>
+      </div>
+      <p class="role" data-zh="Music Producer / Vocalist" data-ja="Music Producer / Vocalist" data-en="Music Producer / Vocalist" data-ko="Music Producer / Vocalist" data-he="Music Producer / Vocalist">Music Producer / Vocalist</p>
+      <ul class="bullets">
+        <li data-zh="負責原創歌曲的作詞與人聲編排" data-ja="オリジナル楽曲の作詞およびボーカルアレンジを担当" data-en="Wrote lyrics and arranged vocals for original songs" data-ko="오리지널 곡의 작사 및 보컬 편곡을 담당" data-he="כתיבת מילים ועיבוד קולי לשירים מקוריים">負責原創歌曲的作詞與人聲編排</li>
+        <li data-zh="重視現場演出的架構與重現性" data-ja="ライブパフォーマンスにおける構成と再現性を重視" data-en="Focused on structure and reproducibility in live performance" data-ko="라이브 퍼포먼스의 구성과 재현성을 중시" data-he="דגש על מבנה ועל יכולת שחזור בהופעות חיות">重視現場演出的架構與重現性</li>
+        <li data-zh="負責使用 DAW 製作現場演出用的同步音源與節拍器音軌（Click Track），並設計演出的進行流程" data-ja="DAW を使用したライブ用同期音源の制作／クリックトラックの制作および演出進行設計を担当" data-en="Created synchronized backing tracks and click tracks with a DAW, and designed the flow of the live show" data-ko="DAW를 사용한 라이브용 동기 음원 및 클릭 트랙 제작, 연출 진행 설계를 담당" data-he="הפקת רצועות ליווי מסונכרנות ורצועות קליק (Click Track) באמצעות DAW, ותכנון מהלך המופע">負責使用 DAW 製作現場演出用的同步音源與節拍器音軌（Click Track），並設計演出的進行流程</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="entry-head">
+        <span class="t" data-zh="樂團「Before Dawn」" data-ja="バンド「Before Dawn」" data-en="Band “Before Dawn”" data-ko="밴드 “Before Dawn”" data-he="להקת “Before Dawn”">樂團「Before Dawn」</span>
+        <span class="m" data-zh="2024/06～2025/03" data-ja="2024/06〜2025/03" data-en="2024/06 – 2025/03" data-ko="2024/06 ~ 2025/03" data-he="2024/06 – 2025/03">2024/06～2025/03</span>
+      </div>
+      <p class="role" data-zh="Guitarist / Vocalist" data-ja="Guitarist / Vocalist" data-en="Guitarist / Vocalist" data-ko="Guitarist / Vocalist" data-he="Guitarist / Vocalist">Guitarist / Vocalist</p>
+      <ul class="bullets">
+        <li data-zh="負責樂曲合奏中的吉他部分" data-ja="楽曲アンサンブルにおけるギターパートを担当" data-en="Played the guitar part in the band’s ensemble" data-ko="곡의 앙상블에서 기타 파트를 담당" data-he="נגינת גיטרה בהרכב השירים">負責樂曲合奏中的吉他部分</li>
+        <li data-zh="負責考量與其他樂器平衡的編曲" data-ja="他パートとのバランスを考慮したアレンジを担当" data-en="Handled arrangements with balance against the other parts in mind" data-ko="다른 파트와의 밸런스를 고려한 편곡을 담당" data-he="עיבוד תוך התחשבות באיזון מול שאר הכלים">負責考量與其他樂器平衡的編曲</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= 證照與技能 ================= -->
+  <section id="skills">
+    <h2 data-zh="證照與技能" data-ja="資格・スキル" data-en="Qualifications and Skills" data-ko="자격·스킬" data-he="תעודות וכישורים">證照與技能</h2>
+
+    <div class="kv">
+      <span class="k" data-zh="證照" data-ja="資格" data-en="Qualification" data-ko="자격" data-he="הסמכה">證照</span>
+      <span data-zh="JAPRS Pro Tools 技術認證（取得基礎操作等級）" data-ja="JAPRS Pro Tools 技術認定（基礎運用レベル取得）" data-en="JAPRS Pro Tools Certification (Fundamentals-level operation)" data-ko="JAPRS Pro Tools 기술 인증(기초 운용 레벨 취득)" data-he="הסמכת טכנאי Pro Tools של JAPRS (רמת תפעול בסיסית)">JAPRS Pro Tools 技術認證（取得基礎操作等級）</span>
+    </div>
+    <div class="kv">
+      <span class="k" data-zh="軟體" data-ja="ソフトウェア" data-en="Software" data-ko="소프트웨어" data-he="תוכנות">軟體</span>
+      <div class="v">
+        <span data-zh="DAW：Pro Tools、Logic Pro" data-ja="DAW：Pro Tools、Logic Pro" data-en="DAW: Pro Tools, Logic Pro" data-ko="DAW: Pro Tools, Logic Pro" data-he="DAW: Pro Tools, Logic Pro">DAW：Pro Tools、Logic Pro</span>
+        <span data-zh="影像：Adobe Photoshop、Illustrator、InDesign、Premiere Pro、After Effects" data-ja="映像：Adobe Photoshop、Illustrator、InDesign、Premiere Pro、After Effects" data-en="Video: Adobe Photoshop, Illustrator, InDesign, Premiere Pro, After Effects" data-ko="영상: Adobe Photoshop, Illustrator, InDesign, Premiere Pro, After Effects" data-he="וידאו: Adobe Photoshop, Illustrator, InDesign, Premiere Pro, After Effects">影像：Adobe Photoshop、Illustrator、InDesign、Premiere Pro、After Effects</span>
+      </div>
+    </div>
+    <div class="kv">
+      <span class="k" data-zh="語言" data-ja="言語" data-en="Languages" data-ko="언어" data-he="שפות">語言</span>
+      <span data-zh="日文、英文、中文" data-ja="日本語、英語、中国語" data-en="Japanese, English, Chinese" data-ko="일본어, 영어, 중국어" data-he="יפנית, אנגלית, סינית">日文、英文、中文</span>
+    </div>
+  </section>
+
+  <!-- ================= 作品（SoundCloud 與 YouTube 放在一起，不分類） ================= -->
+  <section id="works">
+    <h2 data-zh="作品" data-ja="作品" data-en="Works" data-ko="작품" data-he="עבודות">作品</h2>
+
+    <div class="track">
+      <div class="track-head">
+        <span class="t">Vanguard <span class="g">(Orchestra, Cinematic, Instrumental)</span></span>
+        <span class="m" data-zh="作曲・編曲" data-ja="作曲・編曲" data-en="Composition / Arrangement" data-ko="작곡·편곡" data-he="הלחנה ועיבוד">作曲・編曲</span>
+      </div>
+      <iframe scrolling="no" allow="autoplay" loading="lazy" title="Vanguard - SoundCloud"
+        src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/ucc7czkx9bps/vanguard-1&color=%23000000&show_artwork=false&auto_play=false&hide_related=true&show_comments=false&show_teaser=false&visual=false"></iframe>
+    </div>
+
+    <div class="track">
+      <div class="track-head">
+        <span class="t">Alala <span class="g">(Metal, Cyberpunk, Instrumental)</span></span>
+        <span class="m" data-zh="作曲・編曲" data-ja="作曲・編曲" data-en="Composition / Arrangement" data-ko="작곡·편곡" data-he="הלחנה ועיבוד">作曲・編曲</span>
+      </div>
+      <iframe scrolling="no" allow="autoplay" loading="lazy" title="Alala - SoundCloud"
+        src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/ucc7czkx9bps/alala-2&color=%23000000&show_artwork=false&auto_play=false&hide_related=true&show_comments=false&show_teaser=false&visual=false"></iframe>
+    </div>
+
+    <div class="track">
+      <div class="track-head">
+        <span class="t">Unlight <span class="g">(Rock, Instrumental)</span></span>
+        <span class="m" data-zh="作曲・編曲" data-ja="作曲・編曲" data-en="Composition / Arrangement" data-ko="작곡·편곡" data-he="הלחנה ועיבוד">作曲・編曲</span>
+      </div>
+      <iframe scrolling="no" allow="autoplay" loading="lazy" title="Unlight - SoundCloud"
+        src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/ucc7czkx9bps/unlight-3&color=%23000000&show_artwork=false&auto_play=false&hide_related=true&show_comments=false&show_teaser=false&visual=false"></iframe>
+    </div>
+
+    <div class="track">
+      <div class="track-head">
+        <span class="t">New Regret <span class="g">(Hard-Rock)</span></span>
+        <span class="m" data-zh="作曲・編曲" data-ja="作曲・編曲" data-en="Composition / Arrangement" data-ko="작곡·편곡" data-he="הלחנה ועיבוד">作曲・編曲</span>
+      </div>
+      <!-- 說明暫時留白。之後要補，就在這裡加： <p class="d" data-zh="中文" data-ja="日文" data-en="English" data-ko="한국어">中文</p> -->
+      <!-- SoundCloud 播放器：換歌時，只要改 url= 後面的歌曲網址（保留 https%3A// 這個寫法）；color=%23000000 和 show_artwork=false 要保留（前者讓黑底效果正確，後者隱藏會被反相的封面） -->
+      <iframe scrolling="no" allow="autoplay" loading="lazy" title="New Regret - SoundCloud"
+        src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/ucc7czkx9bps/new-regret&color=%23000000&show_artwork=false&auto_play=false&hide_related=true&show_comments=false&show_teaser=false&visual=false"></iframe>
+    </div>
+
+    <!-- 混音作品 -->
+    <div class="track">
+      <div class="track-head">
+        <span class="m" data-zh="混音" data-ja="ミキシング" data-en="Mixing" data-ko="믹싱" data-he="מיקס">混音</span>
+      </div>
+      <!-- YouTube 播放器：換影片時，只要改 embed/ 後面那串影片代號（網址 watch?v= 後面、& 之前的字） -->
+      <iframe class="yt" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" title="混音作品 - YouTube"
+        src="https://www.youtube-nocookie.com/embed/uBID-H22yVY"
+        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+    </div>
+
+    <!-- 錄音作品（鼓） -->
+    <div class="track">
+      <div class="track-head">
+        <span class="m" data-zh="錄音（鼓）" data-ja="レコーディング（ドラム）" data-en="Recording (Drums)" data-ko="레코딩(드럼)" data-he="הקלטה (תופים)">錄音（鼓）</span>
+      </div>
+      <iframe class="yt" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" title="錄音作品（鼓） - YouTube"
+        src="https://www.youtube-nocookie.com/embed/HxLq_YP7i9Q"
+        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+    </div>
+  </section>
+
+  <section id="contact" class="contact">
+    <h2 data-zh="聯絡" data-ja="連絡先" data-en="Contact" data-ko="연락처" data-he="יצירת קשר">聯絡</h2>
+    <a class="mail" href="mailto:klersssmusic@gmail.com">klersssmusic@gmail.com</a>
+    <ul>
+      <li><a href="https://soundcloud.com/">SoundCloud</a></li>
+      <li><a href="https://www.youtube.com/">YouTube</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer>© 2026 Klers</footer>
+
+<script>
+  // 語言切換：找到每個有 data-zh 的元素，換成選擇語言的文字；該語言沒填就用中文
+  const htmlLang = { zh: "zh-Hant", ja: "ja", en: "en", ko: "ko", he: "he" };
+  const buttons = document.querySelectorAll(".dd-menu [data-lang]");
+
+  // 兩個下拉選單（三條線、地球）：點一下開關；點旁邊、選完項目或按 Esc 會收起來
+  const dropdowns = document.querySelectorAll(".dropdown");
+  function closeAll() {
+    dropdowns.forEach(function (d) {
+      d.querySelector(".dd-menu").classList.remove("open");
+      d.querySelector(".dd-toggle").setAttribute("aria-expanded", "false");
+    });
+  }
+  dropdowns.forEach(function (d) {
+    const t = d.querySelector(".dd-toggle");
+    const m = d.querySelector(".dd-menu");
+    t.addEventListener("click", function (e) {
+      e.stopPropagation();
+      const willOpen = !m.classList.contains("open");
+      closeAll();
+      m.classList.toggle("open", willOpen);
+      t.setAttribute("aria-expanded", willOpen);
+    });
+  });
+  document.addEventListener("click", closeAll);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
+
+  // 長段落：把每一小句包成不可拆開的區塊，換行時就只會發生在逗號、句號的地方
+  function renderClauses(el, text, code) {
+    const re = code === "ja" ? /[^、。，,.！？!?]+[、。，,.！？!?]*/g : /[^。，；,.;！？!?]+[。，；,.;！？!?]*/g;
+    const parts = (text.match(re) || [text]).map(function (p) { return p.trim(); }).filter(Boolean);
+    el.textContent = "";
+    parts.forEach(function (part, i) {
+      if (i > 0 && (code === "en" || code === "ko" || code === "he")) el.appendChild(document.createTextNode(" "));
+      const span = document.createElement("span");
+      span.className = "clause";
+      span.textContent = part;
+      el.appendChild(span);
+    });
+  }
+
+  function setLang(code) {
+    document.documentElement.lang = htmlLang[code];
+    document.documentElement.dir = code === "he" ? "rtl" : "ltr"; // 希伯來文由右往左閱讀
+    document.querySelectorAll("[data-zh]").forEach(function (el) {
+      const text = el.dataset[code] || el.dataset.zh;
+      if (el.classList.contains("clauses")) { renderClauses(el, text, code); }
+      else { el.textContent = text; }
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.lang === code);
+    });
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { setLang(b.dataset.lang); });
+  });
+
+  setLang("zh"); // 開啟網頁時先用中文排好段落
+</script>
+</body>
+</html>
